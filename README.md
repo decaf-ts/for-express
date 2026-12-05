@@ -33,7 +33,7 @@ Minimal size: 9.5 KB kb gzipped
 
 ### Description
 
-[![Banner](./workdocs/assets/Banner.png)](https://decaf-ts.github.io/for-express/)
+[![Banner](./workdocs/assets/decaf-logo.svg)](https://decaf-ts.github.io/for-express/)
 
 ## Express integration for decaf-ts
 
