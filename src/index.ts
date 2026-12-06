@@ -19,6 +19,7 @@ import "./overrides";
 
 export * from "./decoration"; // on top on purpose
 export * from "./decaf-model";
+export * from "./route-gates";
 export * from "./auth";
 export * from "./factory";
 export * from "./overrides";

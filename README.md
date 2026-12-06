@@ -28,7 +28,7 @@
 
 Documentation available [here](https://decaf-ts.github.io/for-express/)
 
-Minimal size: 9.5 KB kb gzipped
+Minimal size: 10 KB kb gzipped
 
 
 ### Description

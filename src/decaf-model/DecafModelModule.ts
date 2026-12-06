@@ -21,9 +21,18 @@ import { Logging, toKebabCase } from "@decaf-ts/logging";
 import { Metadata } from "@decaf-ts/decoration";
 import { Model, ModelConstructor } from "@decaf-ts/decorator-validation";
 import { InternalError } from "@decaf-ts/db-decorators";
-import type { ModelControllerFactoryConfig } from "@decaf-ts/for-http/server";
+import {
+  dedupeRouteGates,
+  evaluateBootstrapRouteGates,
+  routeGatesFor,
+  type ModelControllerFactoryConfig,
+} from "@decaf-ts/for-http/server";
 
 import { DECAF_EXPOSE } from "../constants";
+import {
+  getRouteGateEvaluator,
+  routeGateMiddleware,
+} from "../route-gates";
 import type { DecafModuleOptions } from "../types";
 import { DecafRequestContext } from "../request/DecafRequestContext";
 import { AuthInterceptor } from "../auth/AuthInterceptor";
@@ -253,6 +262,7 @@ export function getModuleFor(flavour: string) {
         );
         const ControllerClass =
           FromModelController.createControllerClass(model);
+        const factoryPersistence = FromModelController.getPersistence(model);
         const modelName = model.name;
         const basePath = basePathByModel.get(model)!;
         const modelRouter = Router();
@@ -268,11 +278,54 @@ export function getModuleFor(flavour: string) {
             | "patch"
             | "delete";
 
+          // Bootstrap gates decide route existence at generation time; request
+          // gates are enforced per request. `route.implementation.name` is a
+          // stable key for custom `@route`/`@query` methods.
+          const routeGates = dedupeRouteGates([
+            ...routeGatesFor(model),
+            ...(factoryPersistence
+              ? routeGatesFor(
+                  factoryPersistence.constructor,
+                  route.implementation?.name
+                )
+              : []),
+          ]);
+          const bootstrapAllowed = evaluateBootstrapRouteGates(
+            routeGates.filter((gate) => gate.phase === "bootstrap"),
+            {
+              controller: ControllerClass,
+              method: route.implementation?.name,
+              route: {
+                method: route.method,
+                path,
+                operation: route.implementation?.name,
+              },
+            },
+            getRouteGateEvaluator() ?? (() => false)
+          );
+          if (!bootstrapAllowed) continue;
+          const requestGates = routeGates.filter(
+            (gate) => gate.phase === "request"
+          );
+
           const authConfig = route.auth;
           const isPublic =
             authConfig?.public === true || route.requiresAuth === false;
 
           const guards: RequestHandler[] = [];
+          if (requestGates.length) {
+            guards.push(
+              routeGateMiddleware(requestGates, {
+                controller: ControllerClass,
+                method: route.implementation?.name,
+                route: {
+                  method: route.method,
+                  path,
+                  operation: route.implementation?.name,
+                },
+              })
+            );
+          }
           if (options.authMiddleware && !isPublic)
             guards.push(options.authMiddleware);
 
