@@ -24,7 +24,13 @@ returns a mountable Express `Router`.
 
 ```ts
 import express from "express";
-import { DecafModule, ExpressBootstraper } from "@decaf-ts/for-express";
+import { DecafModule, DecafAuthHandler, ExpressBootstraper } from "@decaf-ts/for-express";
+
+class ApiAuthHandler extends DecafAuthHandler {
+  constructor() {
+    super();
+  }
+}
 
 const app = express();
 app.use(express.json());
@@ -34,7 +40,7 @@ const decaf = await DecafModule.forRoot({
     [MyAdapter, myConfig, new MyTransformer()],
   ],
   autoControllers: true,
-  authHandler: new MyAuthHandler(),
+  authHandler: new ApiAuthHandler(),
   handlers: [ImpersonateHandler],
   observerOptions: { enableObserverEvents: true },
   initialization: async () => { /* e.g. await Service.boot(); */ },
@@ -42,7 +48,7 @@ const decaf = await DecafModule.forRoot({
 
 app.use(decaf.router);
 
-ExpressBootstraper
+await ExpressBootstraper
   .initialize(app)
   .enableCors("*")
   .useGlobalFilters()
@@ -182,21 +188,25 @@ own Express controllers with the same persistence-resolution behaviour as the
 generated ones:
 
 ```ts
+import type { Request, Response } from "express";
 import { DecafModelController } from "@decaf-ts/for-express";
 
 class MyController extends DecafModelController<MyModel> {
-  get class() { return MyModel; }
+  get class() {
+    return MyModel;
+  }
 
   async list(req: Request, res: Response) {
-    const persistence = this.persistence(); // ModelService / Repo for MyModel
+    const persistence = this.persistence(this.clientContext); // ModelService / Repo for MyModel
     // ...
   }
 }
 ```
 
 `persistence(ctx?)` resolves `Service.get` → `ModelService.getService` →
-`Repository.forModel`, and applies the request-context overrides when a context
-is supplied.
+`Repository.forModel`. When an explicit context is supplied (e.g.
+`this.clientContext`), the resolved repository/service is re-scoped with that
+context's overrides; without it the cached instance is returned unchanged.
 
 ---
 
@@ -204,17 +214,40 @@ is supplied.
 
 ### `AuthHandler`
 
-The `AuthHandler` type is the Express-narrowed alias of the base class from
-`@decaf-ts/for-http/server`, specializing the execution context to an Express
-`Request` and the request context to `DecafRequestContext`. Concrete handlers
-extend it and override `extractFromRequest`:
+`@decaf-ts/for-express` re-exports `AuthHandler` only as a type alias
+narrowing the base class from `@decaf-ts/for-http/server` to an Express
+`Request` and `DecafRequestContext`; import the base class from
+`@decaf-ts/for-http/server` (or extend `DecafAuthHandler`) to subclass it at
+runtime. Concrete handlers implement the three abstract hooks
+(`requestFromContext`, `extractFromRequest`, `isPublicRequest`); decaf errors
+such as `AuthorizationError` import from `@decaf-ts/core`:
 
 ```ts
-import { AuthHandler, AuthorizationError } from "@decaf-ts/for-express";
+import type { Request } from "express";
+import {
+  AuthHandler,
+  type AuthData,
+  type AuthRequestLike,
+} from "@decaf-ts/for-http/server";
+import type { DecafRequestContext } from "@decaf-ts/for-express";
+import { AuthorizationError } from "@decaf-ts/core";
 
-export class MyAuthHandler extends AuthHandler {
-  protected extractFromRequest(req: Request) {
-    const token = req.headers.authorization?.split(" ")[1];
+export class MyAuthHandler extends AuthHandler<Request, DecafRequestContext> {
+  constructor() {
+    super();
+  }
+
+  protected requestFromContext(ctx: Request): AuthRequestLike {
+    return ctx as unknown as AuthRequestLike;
+  }
+
+  protected isPublicRequest(): boolean {
+    return false;
+  }
+
+  protected extractFromRequest(request: AuthRequestLike): AuthData {
+    const header = request.headers?.authorization;
+    const token = typeof header === "string" ? header.split(" ")[1] : undefined;
     if (!token) throw new AuthorizationError("Unauthenticated");
     return { user: token, roles: [token] };
   }
@@ -330,8 +363,9 @@ authorization failures are additionally logged as `FORBIDDEN` actions.
 
 `SwaggerBuilder` assembles an OpenAPI 3.0 document explicitly — Express has no
 decorator-driven metadata, so paths, schemas and security schemes are added via
-`addPath`/`addSchema`/`addSecurityScheme`. `setupSwagger(options)` on
-`ExpressBootstraper` mounts:
+`addPath`/`addSchema`/`addSecurityScheme` on a `new SwaggerBuilder(app, options)`
+before calling its `setupSwagger()` (or use the shorthand
+`ExpressBootstraper.setupSwagger(options)` for an empty document). The builder mounts:
 
 - `GET /<path>/api-json` — the OpenAPI JSON document (default `path` is `api`);
 - `GET /<path>/api-yaml` — the same document as YAML (requires the `yaml` package, included as a dependency);
@@ -371,6 +405,21 @@ side-effectful in `package.json` — tree-shakers must not drop them):
   persistence boot;
 - `Context.prototype.toResponse(res)` — writes the `x-pending-task` header when
   a pending task is attached to the context.
+
+## FAQ / Known issues
+
+- **`DecafModule.forRoot` throws "autoControllers is enabled but no authHandler was provided"**: generated model routes fail closed. Pass an `authHandler` or explicitly set `allowAnonymous: true` to run them unauthenticated (each route logs an unauthenticated warning).
+- **`autoServices` has no effect**: it is accepted for parity with `@decaf-ts/for-nest`; Express generated controllers always resolve `ModelService` singletons, which `getModuleFor(...).forRoot` warms for every exposed model.
+- **`AuthorizationError` import**: it is a core error from `@decaf-ts/core`. `@decaf-ts/for-express` re-exports the auth handler/decorator surface, not the core error classes.
+- **Extending `AuthHandler`**: import the base class from `@decaf-ts/for-http/server` (the `AuthHandler` export from `@decaf-ts/for-express` is a type-only alias) and implement `requestFromContext`, `extractFromRequest`, and `isPublicRequest`; the base class marks them abstract. For the built-in bearer-role flow use `DecafAuthHandler` (`DecafRoleAuthHandler` alias).
+- **Instantiating `DecafAuthHandler` directly**: its inherited constructor is `protected`, so strict TypeScript rejects `new DecafAuthHandler()`. Declare a thin subclass with a public `constructor() { super(); }` (as in the setup examples above) or instantiate it through a factory.
+- **`@Auth`/`@Public`/`@RequireRoles`/`@RequireNamespaces` do not auto-register routes**: on Express they write metadata/are consumed by generated route configuration; the route builder (or your custom controller) must still register the route. Generated routes pass resolved auth config explicitly to `AuthInterceptor`.
+- **Duplicate kebab-cased table names fail startup**: two exposed models whose table names collapse to the same kebab base path throw an `InternalError` naming both models when `forRoot` builds their routers.
+- **Error filter order**: `ExpressBootstraper.useGlobalFilters()` (or your own error handler) must be registered after `app.use(decaf.router)` and any custom routes; Express only invokes four-argument error handlers for errors raised earlier in the chain.
+- **SSE path shadowing**: the events router is mounted before generated model routers so a fixed `/events` prefix is not captured by a single-segment model route.
+- **Webhooks are Nest-only**: `DecafWebhookModule` lives in `@decaf-ts/for-nest/webhooks`. On Express, use the standalone `WebhookDeliveryService`/`WebhookSignatureMiddleware` from `@decaf-ts/for-http/hooks` with your own routes.
+- **OpenAPI is explicit**: `SwaggerBuilder` has no decorator reflection. Assemble paths/schemas/security schemes with `addPath`/`addSchema`/`addSecurityScheme` before calling `setupSwagger()`; Swagger UI requires the optional `swagger-ui-express` package (JSON/YAML are still served without it).
+- **`for-express boot` entry resolution**: with no explicit entry it uses the first existing file among `./lib/main.cjs`, `./lib/main.js`, `./src/main.ts`, `./lib/app.cjs`, `./lib/app.js`, `./src/app.ts`, then falls back to `./lib/main`.
 
 ## Coding Principles
 
