@@ -13,18 +13,14 @@
  */
 
 import type { Request } from "express";
-import {
-  ModelService,
-  type Repo,
-  Repository,
-  Service,
-} from "@decaf-ts/core";
+import { ModelService, type Repo } from "@decaf-ts/core";
 import { Model, ModelConstructor } from "@decaf-ts/decorator-validation";
 import { Logging, toKebabCase } from "@decaf-ts/logging";
-import { DBKeys } from "@decaf-ts/db-decorators";
 import { Metadata } from "@decaf-ts/decoration";
 import {
+  getRouteParametersFromModel as resolveModelRouteParameters,
   ModelControllerFactory,
+  resolvePersistence,
   type AuthConfig,
   type ModelControllerFactoryConfig,
   type ServerRoute,
@@ -303,15 +299,7 @@ export class FromModelController {
   static getPersistence<T extends Model<boolean>>(
     ModelClazz: ModelConstructor<T>
   ): Repo<T> | ModelService<T> {
-    try {
-      return Service.get<ModelService<T>>(ModelClazz);
-    } catch {
-      try {
-        return ModelService.getService(ModelClazz) as ModelService<T>;
-      } catch {
-        return Repository.forModel(ModelClazz) as Repo<T>;
-      }
-    }
+    return resolvePersistence(ModelClazz);
   }
 
   /**
@@ -337,27 +325,9 @@ export class FromModelController {
     description: string;
     getPK: (...params: Array<string | number>) => string;
   } {
-    const pk = Model.pk(ModelClazz) as keyof Model<any>;
-    const composed = Metadata.get(
-      ModelClazz,
-      Metadata.key(DBKeys.COMPOSED, pk)
-    );
-    const composedKeys = composed?.args ?? [];
-
-    const uniqueKeys =
-      Array.isArray(composedKeys) && composedKeys.length > 0
-        ? Array.from(new Set([...composedKeys]))
-        : Array.from(new Set([pk]));
-
-    const description = Metadata.description(ModelClazz) ?? "";
-    const path = `:${uniqueKeys.join("/:")}`;
-
-    return {
-      path,
-      description,
-      getPK: (...params: Array<string | number>) =>
-        composed?.separator ? params.join(composed.separator) : params.join(""),
-    };
+    const { path, description, getPK } =
+      resolveModelRouteParameters(ModelClazz);
+    return { path, description, getPK };
   }
 
   /**

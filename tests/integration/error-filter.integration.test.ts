@@ -1,5 +1,8 @@
 import request from "supertest";
 import { Model } from "@decaf-ts/decorator-validation";
+import { NotFoundError } from "@decaf-ts/db-decorators";
+import { parseHttpError } from "@decaf-ts/for-http";
+import { LoggedEnvironment } from "@decaf-ts/logging";
 import { buildApp } from "../e2e/fakes/app";
 import { genStr } from "../e2e/fakes/utils";
 import { Product } from "../e2e/fakes/models/Product";
@@ -37,6 +40,26 @@ describe("DecafErrorFilter over HTTP", () => {
     );
     expect(res.status).toBe(404);
     expect(res.body.error).toContain("not found");
+  });
+
+  it("masks a not-found read in production and round-trips through parseHttpError", async () => {
+    const previousEnv = LoggedEnvironment.env;
+    LoggedEnvironment.env = "production";
+    try {
+      const res = await request(app).get(
+        `/product/${genStr(14)}/BATCH${genStr(3)}`
+      );
+      expect(res.status).toBe(404);
+      expect(res.body.error).toBe("[NotFoundError][404]");
+      expect(res.body.error).not.toContain("not found");
+
+      const clientError = parseHttpError(res.status, res.body);
+      expect(clientError).toBeInstanceOf(NotFoundError);
+      expect(clientError.constructor.name).toBe("NotFoundError");
+      expect(clientError.code).toBe(404);
+    } finally {
+      LoggedEnvironment.env = previousEnv;
+    }
   });
 
   it("maps a duplicate create to 409", async () => {

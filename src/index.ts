@@ -15,7 +15,6 @@
 
 import { Metadata } from "@decaf-ts/decoration";
 import "./decoration";
-import "./overrides";
 
 export * from "./decoration"; // on top on purpose
 export * from "./decaf-model";

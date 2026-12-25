@@ -25,10 +25,8 @@
   "sideEffects": [
     "./lib/esm/decoration.js",
     "./lib/esm/overrides/index.js",
-    "./lib/esm/overrides/overrides.js",
     "./lib/cjs/decoration.cjs",
-    "./lib/cjs/overrides/index.cjs",
-    "./lib/cjs/overrides/overrides.cjs"
+    "./lib/cjs/overrides/index.cjs"
   ],
   "scripts": {
     "do-install": "NPM_TOKEN=$(cat .npmtoken) npm install",
@@ -40,10 +38,10 @@
     "build": "build-scripts --dev",
     "build:prod": "build-scripts --prod",
     "test": "npm run test:all",
-    "test:unit": "jest --testPathPatterns=\"/tests/unit\" --passWithNoTests --detectOpenHandles",
-    "test:integration": "jest --testPathPatterns=\"/tests/(integration)\" --passWithNoTests --detectOpenHandles",
-    "test:e2e": "jest --testPathPatterns=\"/tests/e2e\" --passWithNoTests --detectOpenHandles",
-    "test:all": "jest --testPathPatterns=\"/tests\" --passWithNoTests --detectOpenHandles",
+    "test:unit": "NODE_ENV=test jest --testPathPatterns=\"/tests/unit\" --passWithNoTests --detectOpenHandles",
+    "test:integration": "NODE_ENV=test jest --testPathPatterns=\"/tests/(integration)\" --passWithNoTests --detectOpenHandles",
+    "test:e2e": "NODE_ENV=test jest --testPathPatterns=\"/tests/e2e\" --passWithNoTests --detectOpenHandles",
+    "test:all": "NODE_ENV=test jest --testPathPatterns=\"/tests\" --passWithNoTests --detectOpenHandles",
     "test:dist": "TEST_TARGET=lib npm run test:all && TEST_TARGET=dist npm run test:all",
     "test:circular": "dpdm -T --no-warning --no-tree ./src/index.ts",
     "prepare-it-tests": "echo \"prepare-it-tests: no infra to boot\"",

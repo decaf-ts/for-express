@@ -122,10 +122,12 @@ export class DecafErrorFilter {
       }
 
       const code = statusCode ?? (error as BaseError).code ?? 500;
+      const errorName =
+        (error as any)?.constructor?.name || error.name || "Error";
       if (res.headersSent) return;
       res.status(code).json({
         status: code,
-        error: isProduction ? error.name : error.message,
+        error: isProduction ? `[${errorName}][${code}]` : error.message,
         timestamp: new Date().toISOString(),
         path: req.url,
         method: req.method,

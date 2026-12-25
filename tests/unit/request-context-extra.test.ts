@@ -50,4 +50,20 @@ describe("DecafRequestContext", () => {
 
     expect(context.toResponse(res)).toBe(res);
   });
+
+  it("tolerates a non-function header property", () => {
+    const context = new DecafRequestContext({ headers: {} } as any);
+    jest.spyOn(context as any, "pending").mockReturnValue({ id: "t" });
+    const res = { header: "not-a-function" };
+
+    expect(context.toResponse(res)).toBe(res);
+  });
+
+  it("tolerates null and undefined responses while pending", () => {
+    const context = new DecafRequestContext({ headers: {} } as any);
+    jest.spyOn(context as any, "pending").mockReturnValue({ id: "t" });
+
+    expect(context.toResponse(null)).toBeNull();
+    expect(context.toResponse(undefined)).toBeUndefined();
+  });
 });

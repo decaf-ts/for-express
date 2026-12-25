@@ -1,20 +1,17 @@
 /**
- * @module for-express/overrides
- * @summary Barrel for the runtime overrides applied by the Express integration.
- * @description Aggregates the patches this package applies to shared Decaf primitives:
- * - side-effect imports of `./overrides` (the `Adapter.transformerFor`,
- *   `Adapter.flavoursToTransform` and `Context.prototype.toResponse` prototype patches) and
- *   `./logging` (activation of the shared server logging parameter registration via
- *   `@decaf-ts/for-http/server`), both of which run at import time because this barrel is
- *   loaded by `for-express/index`;
- * - re-exports of `./Adapter` (ambient typings for those patches), `./constants` (the
- *   swagger-style metadata keys) and `./ModelBuilderExtensions` (the `ModelBuilder`
- *   augmentation and prototype patches).
+ * @description Barrel for the runtime overrides applied by the Express integration.
+ * @summary Loads the shared server logging registration and re-exports the
+ * Express-specific override constants and `ModelBuilder` extensions.
+ * @description The side-effect import of `./logging` loads
+ * `@decaf-ts/for-http/server`, which activates the shared server logging
+ * parameter registration and is the single owner of the
+ * `Adapter.transformerFor`, `Adapter.flavoursToTransform`, and defensive
+ * `Context.prototype.toResponse` overrides. Express no longer installs
+ * duplicate adapter or context patches; `DecafRequestContext` retains its own
+ * `toResponse` override. This barrel is loaded by `for-express/index`, so
+ * importing the package activates these modules.
  */
-import "./overrides";
 import "./logging";
 
-export * from "./Adapter";
 export * from "./constants";
-export * from "./overrides";
 export * from "./ModelBuilderExtensions";

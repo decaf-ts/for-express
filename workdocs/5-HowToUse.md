@@ -397,14 +397,19 @@ keep the CLI as the single entrypoint.
 
 ## Overrides
 
-The package installs two side-effect patches on import (`./overrides`, marked
-side-effectful in `package.json` — tree-shakers must not drop them):
+The shared server overrides are owned by `@decaf-ts/for-http/server` and are
+loaded on import through `./overrides` (marked side-effectful in `package.json`
+— tree-shakers must not drop them). `@decaf-ts/for-nest` and
+`@decaf-ts/for-express` no longer install duplicate assignments:
 
 - `Adapter.transformerFor(adapter|alias)` / `Adapter.flavoursToTransform()` —
   the transformer registry lookups used by the auth interceptor and the
   persistence boot;
 - `Context.prototype.toResponse(res)` — writes the `x-pending-task` header when
   a pending task is attached to the context.
+
+The Express request context keeps its own `DecafRequestContext.toResponse`
+override.
 
 ## FAQ / Known issues
 

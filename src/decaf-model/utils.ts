@@ -12,33 +12,11 @@
 import { Logger, Logging } from "@decaf-ts/logging";
 import { DirectionLimitOffset, ModelService, Repo } from "@decaf-ts/core";
 import { Model } from "@decaf-ts/decorator-validation";
-import { BaseError, InternalError } from "@decaf-ts/db-decorators";
+import { InternalError } from "@decaf-ts/db-decorators";
+import { toDecafError } from "@decaf-ts/for-http/server";
 
 import type { DecafModelController } from "../controllers";
 import type { DecafParamProps } from "./decorators/types";
-
-/**
- * Normalizes any thrown value into a {@link BaseError}.
- *
- * @function toDecafError
- * @description Errors that are already `BaseError` instances pass through
- * unchanged; anything else is wrapped in an {@link InternalError}, optionally
- * prefixed with a fallback message.
- * @summary Error normalization helper for route handlers.
- * @param {unknown} error - The caught value.
- * @param {string} fallbackMessage - Message used when wrapping non-`Error`
- * values, or prefixing wrapped `Error` messages.
- * @return {BaseError} The normalized error.
- * @category Decaf Model Routes
- */
-function toDecafError(error: unknown, fallbackMessage: string): BaseError {
-  if (error instanceof BaseError) return error;
-  return new InternalError(
-    error instanceof Error
-      ? `${fallbackMessage}: ${error.message}`
-      : fallbackMessage
-  );
-}
 
 /**
  * Resolves a persistence method (or statement) by name on a repository or

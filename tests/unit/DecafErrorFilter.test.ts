@@ -6,7 +6,8 @@ import {
   ValidationError,
 } from "@decaf-ts/db-decorators";
 import { AuthorizationError, ForbiddenError } from "@decaf-ts/core";
-import { Logging } from "@decaf-ts/logging";
+import { parseHttpError } from "@decaf-ts/for-http";
+import { LoggedEnvironment, Logging } from "@decaf-ts/logging";
 import { DecafErrorFilter } from "../../src/factory/exceptions/DecafErrorFilter";
 
 type Logger = {
@@ -195,6 +196,46 @@ describe("DecafErrorFilter", () => {
         requestMock({ logger: contextLogger })
       );
       expect(contextLogger.action).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("production error body", () => {
+    const originalEnv = LoggedEnvironment.env;
+
+    afterEach(() => {
+      LoggedEnvironment.env = originalEnv;
+    });
+
+    it("masks the message as [NotFoundError][404] and round-trips through parseHttpError", async () => {
+      LoggedEnvironment.env = "production";
+
+      const res = await run(
+        new NotFoundError("Product x:y not found"),
+        requestMock({ decafContext: false })
+      );
+
+      expect(res.status).toHaveBeenCalledWith(404);
+      const body = res.json.mock.calls[0][0];
+      expect(body.error).toBe("[NotFoundError][404]");
+      expect(body.error).not.toContain("not found");
+
+      const clientError = parseHttpError(404, body);
+      expect(clientError).toBeInstanceOf(NotFoundError);
+      expect(clientError.constructor.name).toBe("NotFoundError");
+      expect(clientError.code).toBe(404);
+    });
+
+    it("keeps the message text when not in production", async () => {
+      LoggedEnvironment.env = "test";
+
+      const res = await run(
+        new NotFoundError("Product x:y not found"),
+        requestMock({ decafContext: false })
+      );
+
+      expect(res.status).toHaveBeenCalledWith(404);
+      const body = res.json.mock.calls[0][0];
+      expect(body.error).toContain("not found");
     });
   });
 });
