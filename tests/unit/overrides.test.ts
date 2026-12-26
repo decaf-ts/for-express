@@ -1,12 +1,28 @@
 import { Metadata } from "@decaf-ts/decoration";
 import { Context } from "@decaf-ts/core";
 import { ModelBuilder } from "@decaf-ts/decorator-validation";
+import {
+  installForHttp,
+  uninstallForHttp,
+} from "@decaf-ts/for-http/server";
 
-import "../../src/overrides";
+import {
+  FOR_EXPRESS_EXTENSION,
+  installForExpress,
+  uninstallForExpress,
+} from "../../src/extensions";
 import { AUTH_META_KEY } from "../../src/auth/constants";
 
 describe("overrides", () => {
   describe("ModelBuilder extensions", () => {
+    beforeEach(() => {
+      installForExpress();
+    });
+
+    afterEach(() => {
+      uninstallForExpress();
+    });
+
     it("replays the accumulated class decorators on build", () => {
       const built = ModelBuilder.builder()
         .setName("Overridden")
@@ -30,7 +46,9 @@ describe("overrides", () => {
         const { ModelBuilder: FreshBuilder } = require("@decaf-ts/decorator-validation");
         delete (FreshBuilder.prototype as any).decorateClass;
         // eslint-disable-next-line @typescript-eslint/no-require-imports
-        require("../../src/overrides/ModelBuilderExtensions");
+        const { installForExpress: installFresh, uninstallForExpress: uninstallFresh } = require("../../src/extensions");
+        const installation = installFresh();
+        expect(installation.name).toBe(FOR_EXPRESS_EXTENSION);
 
         const builder = new FreshBuilder();
         expect(typeof builder.decorateClass).toBe("function");
@@ -38,11 +56,22 @@ describe("overrides", () => {
         const decorator = jest.fn();
         expect(builder.decorateClass(decorator)).toBe(builder);
         expect((builder as any)._classDecorators).toEqual([decorator]);
+
+        uninstallFresh();
+        expect((FreshBuilder.prototype as any).decorateClass).toBeUndefined();
       });
     });
   });
 
-  describe("Context.toResponse patch", () => {
+  describe("Context.toResponse explicit install", () => {
+    beforeEach(() => {
+      installForHttp();
+    });
+
+    afterEach(() => {
+      uninstallForHttp();
+    });
+
     it("stamps the pending-task header when tasks are pending", () => {
       const toResponse = (Context as any).prototype.toResponse as (
         this: any,

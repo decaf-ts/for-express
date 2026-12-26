@@ -9,6 +9,8 @@
  * {@link ExpressDecafApp} bundle whose {@link Router} can be mounted on any
  * Express application.
  */
+
+import { installForExpress } from "./extensions";
 import { Router } from "express";
 import { Adapter } from "@decaf-ts/core";
 import { InternalError } from "@decaf-ts/db-decorators";
@@ -95,6 +97,7 @@ export class DecafModule {
   static async forRoot(
     options: DecafModuleOptions
   ): Promise<ExpressDecafApp> {
+    installForExpress();
     const { autoControllers, autoServices } = options;
 
     if (autoControllers && !options.authHandler && options.allowAnonymous !== true) {

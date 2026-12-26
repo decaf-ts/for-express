@@ -13,14 +13,21 @@ import { PersistenceKeys } from "@decaf-ts/core";
 
 import { Auth } from "./auth/decorators";
 
+let expressDecorationsRegistered = false;
+
 /**
- * Extends the {@link PersistenceKeys.AUTH | @auth} decoration registry with the
- * Express {@link Auth} model decorator so models decorated with `@auth` carry
- * role/namespace requirements into the generated Express controllers. Runs at
- * import time as a side effect.
- * @category Decoration
+ * @description Registers the Express flavour decoration extensions
+ * @summary Extends the {@link PersistenceKeys.AUTH | @auth} decoration registry with the Express {@link Auth} model decorator so models decorated with `@auth` carry role/namespace requirements into the generated Express controllers. Idempotent: repeated calls are no-ops. Invoked at import time as a side effect.
+ * @function registerExpressDecorations
+ * @memberOf module:for-express
  */
-Decoration.for(PersistenceKeys.AUTH).extend({ decorator: Auth }).apply();
+export function registerExpressDecorations(): void {
+  if (expressDecorationsRegistered) return;
+  expressDecorationsRegistered = true;
+  Decoration.for(PersistenceKeys.AUTH).extend({ decorator: Auth }).apply();
+}
+
+registerExpressDecorations();
 
 /**
  * Re-exports the decoration keys from `@decaf-ts/decoration` so consumers can

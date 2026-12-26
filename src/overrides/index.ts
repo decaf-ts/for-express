@@ -11,7 +11,5 @@
  * `toResponse` override. This barrel is loaded by `for-express/index`, so
  * importing the package activates these modules.
  */
-import "./logging";
-
 export * from "./constants";
 export * from "./ModelBuilderExtensions";

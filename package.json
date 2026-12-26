@@ -23,10 +23,10 @@
   "main": "./lib/cjs/index.cjs",
   "module": "./lib/esm/index.js",
   "sideEffects": [
+    "./lib/esm/index.js",
+    "./lib/cjs/index.cjs",
     "./lib/esm/decoration.js",
-    "./lib/esm/overrides/index.js",
-    "./lib/cjs/decoration.cjs",
-    "./lib/cjs/overrides/index.cjs"
+    "./lib/cjs/decoration.cjs"
   ],
   "scripts": {
     "do-install": "NPM_TOKEN=$(cat .npmtoken) npm install",

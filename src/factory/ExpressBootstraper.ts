@@ -8,6 +8,8 @@
  * {@link SwaggerSetupOptions} so bootstrap callers can type their Swagger setup.
  */
 
+import { installForExpress } from "../extensions";
+
 import type {
   Application,
   ErrorRequestHandler,
@@ -89,6 +91,7 @@ export class ExpressBootstraper {
    * @return {ExpressBootstraper} The class itself, for fluent chaining.
    */
   static initialize(app: Application) {
+    installForExpress();
     this.app = app;
     return this;
   }

@@ -11,6 +11,8 @@
  * controller-config decorator.
  */
 
+import { installForExpress } from "../../extensions";
+
 import { Metadata } from "@decaf-ts/decoration";
 import type { ModelControllerFactoryConfig } from "@decaf-ts/for-http/server";
 
@@ -45,6 +47,7 @@ import { DECAF_CONTROLLER_CONFIG } from "../../constants";
  * ```
  */
 export function controllerConfig(config: ModelControllerFactoryConfig) {
+  installForExpress();
   return function controllerConfigDecorator(target: any) {
     Metadata.set(target, DECAF_CONTROLLER_CONFIG, config as any);
     return target;
