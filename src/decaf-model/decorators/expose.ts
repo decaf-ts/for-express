@@ -9,8 +9,6 @@
  * exposed in every flavour by default.
  */
 
-import { installForExpress } from "../../extensions";
-
 import { Metadata } from "@decaf-ts/decoration";
 
 import { DECAF_EXPOSE } from "../../constants";
@@ -42,7 +40,6 @@ import { DECAF_EXPOSE } from "../../constants";
  * ```
  */
 export function expose(...flavours: string[]) {
-  installForExpress();
   return function expose(target: any) {
     Metadata.set(
       target,

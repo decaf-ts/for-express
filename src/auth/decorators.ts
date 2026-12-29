@@ -11,8 +11,6 @@
  * Unlike the Nest counterpart, these decorators do not rely on Nest's `SetMetadata`; they write
  * directly to the Decaf `Metadata` registry.
  */
-
-import { installForExpress } from "../extensions";
 import { Constructor, Metadata } from "@decaf-ts/decoration";
 
 import {
@@ -100,7 +98,6 @@ function defineMetadata(key: string, value: any): ClassDecorator & MethodDecorat
  * ```
  */
 export function Auth(model?: string | Constructor) {
-  installForExpress();
   const resource = model
     ? typeof model === "string"
       ? model
@@ -127,7 +124,6 @@ export function Auth(model?: string | Constructor) {
  * ```
  */
 export function Public() {
-  installForExpress();
   return defineMetadata(IS_PUBLIC_KEY, true);
 }
 
@@ -144,7 +140,6 @@ export function Public() {
  * @category Auth
  */
 export function RequireRoles(...roles: string[]) {
-  installForExpress();
   return defineMetadata(REQUIRED_ROLES_KEY, roles);
 }
 
@@ -161,7 +156,6 @@ export function RequireRoles(...roles: string[]) {
  * @category Auth
  */
 export function RequireNamespaces(...namespaces: string[]) {
-  installForExpress();
   return defineMetadata(REQUIRED_NAMESPACES_KEY, namespaces);
 }
 
@@ -176,7 +170,6 @@ export function RequireNamespaces(...namespaces: string[]) {
  * @category Auth
  */
 export function SkipModelRoles() {
-  installForExpress();
   return defineMetadata(SKIP_MODEL_ROLES_KEY, true);
 }
 
@@ -192,7 +185,6 @@ export function SkipModelRoles() {
  * @category Auth
  */
 export function SkipModelNamespaces() {
-  installForExpress();
   return defineMetadata(SKIP_MODEL_NAMESPACES_KEY, true);
 }
 

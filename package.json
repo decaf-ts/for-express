@@ -26,7 +26,13 @@
     "./lib/esm/index.js",
     "./lib/cjs/index.cjs",
     "./lib/esm/decoration.js",
-    "./lib/cjs/decoration.cjs"
+    "./lib/cjs/decoration.cjs",
+    "./lib/esm/overrides/index.js",
+    "./lib/cjs/overrides/index.cjs",
+    "./lib/esm/overrides/ModelBuilderExtensions.js",
+    "./lib/cjs/overrides/ModelBuilderExtensions.cjs",
+    "./lib/esm/overrides/logging.js",
+    "./lib/cjs/overrides/logging.cjs"
   ],
   "scripts": {
     "do-install": "NPM_TOKEN=$(cat .npmtoken) npm install",

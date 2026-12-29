@@ -6,10 +6,13 @@
  * `@decaf-ts/for-http/server`, which activates the shared server logging
  * parameter registration and is the single owner of the
  * `Adapter.transformerFor`, `Adapter.flavoursToTransform`, and defensive
- * `Context.prototype.toResponse` overrides. Express no longer installs
- * duplicate adapter or context patches; `DecafRequestContext` retains its own
- * `toResponse` override. This barrel is loaded by `for-express/index`, so
- * importing the package activates these modules.
+ * `Context.prototype.toResponse` overrides. Express consumes those
+ * single-owner statics through `@decaf-ts/for-http/server` instead of
+ * redefining duplicate adapter or context patches; `DecafRequestContext`
+ * retains its own `toResponse` override. This barrel is loaded by
+ * `for-express/index`, so importing the package activates these modules.
  */
+import "./logging";
+
 export * from "./constants";
 export * from "./ModelBuilderExtensions";

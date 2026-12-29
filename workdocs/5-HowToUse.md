@@ -14,42 +14,39 @@
 
 ---
 
-## Runtime installation
+## Runtime statics
 
-`@decaf-ts/for-express` declares a `sideEffects` array for the package root
-entry files (`./lib/esm/index.js`, `./lib/cjs/index.cjs`) and for
-`./lib/esm/decoration.js` and `./lib/cjs/decoration.cjs`. The root entry files
-are included so bundlers such as esbuild 0.28.2 do not treat the barrel as
-side-effect-free and bypass its re-export chain; unused exports still
-tree-shake. Importing the package root eagerly and idempotently registers the
-`@auth` framework decorator extension (`PersistenceKeys.AUTH`), so hand-written
-controllers using core `@auth` cannot fail open before `installForExpress()`
-runs. Nothing else runs at import: the library version is not registered and
-all other Express flavour extensions and `ModelBuilder` helpers remain
-install-triggered. The package exposes an idempotent facade that also installs
-the shared HTTP server extension pack:
+Importing `@decaf-ts/for-express` restores the static import-time contract
+eagerly, with no separate setup step:
+
+- `./decoration` applies the Express `@auth` model decorator extension
+  (`PersistenceKeys.AUTH`), so hand-written controllers using core `@auth`
+  cannot fail open.
+- `./overrides` loads `@decaf-ts/for-http/server` (which applies the shared
+  `Adapter.transformerFor`, `Adapter.flavoursToTransform`, and
+  `Context.prototype.toResponse` statics and the HTTP log parameter
+  registrations) and registers the `Auth` `ModelBuilder` helper in the shared
+  `Metadata` `DecoratorCategories.MODEL_BUILDER` category.
+- The root entry registers the package version with
+  `Metadata.registerLibrary`.
+
+`package.json#sideEffects` lists the root, decoration, and override entries that
+execute on import, so bundlers such as esbuild 0.28.2 retain the package root's
+re-export chain and eager registration while unused exports still tree-shake.
 
 ```ts
-import { installForExpress, uninstallForExpress } from "@decaf-ts/for-express";
+import "@decaf-ts/for-express";
+import { Adapter } from "@decaf-ts/core";
+import { ModelBuilder } from "@decaf-ts/decorator-validation";
 
-installForExpress(); // registers version, Express decoration, ModelBuilder helpers, installForHttp()
-uninstallForExpress();
+const builder = ModelBuilder.builder();
+builder.setName("ResourceBuilder");
+builder.Auth("Resource");
+const Resource = builder.build();
+
+const transformer = Adapter.transformerFor("ram");
+const flavours = Adapter.flavoursToTransform();
 ```
-
-Express module entrypoints (`DecafModule`, `DecafCoreModule`, bootstrappers,
-model modules), decorators, and controllers call `installForExpress()`
-automatically. It re-runs the idempotent decoration registration, installs the
-`ModelBuilder` `Auth`/`decorateClass`/`build` helpers, and calls
-`installForHttp()`. Call it once at bootstrap when you need `Model.hooks`,
-`Adapter.transformerFor`/`flavoursToTransform`, `Context.prototype.toResponse`,
-or `ModelBuilder` `Auth`/`decorateClass` helpers before any of those run. The
-class-decorator support (`decorateClass`/`build`) is shared with
-`@decaf-ts/for-nest` through a cross-owner refcount: uninstalling one does not
-break the still-installed peer, and the last uninstall restores the original
-`build`. `uninstallForExpress()` disposes the Express installation, but the
-`Decoration` registry entry registered at import cannot be unregistered. The
-`@decaf-ts/for-http/server` entrypoint is side-effect free too;
-`installForExpress()` calls `installForHttp()` internally.
 
 ## Module Configuration
 
@@ -434,10 +431,9 @@ keep the CLI as the single entrypoint.
 
 ## Overrides
 
-The shared server overrides are owned by `@decaf-ts/for-http/server`. That
-entrypoint is side-effect free on import; `installForHttp()` (called by
-`installForExpress()` and `installForNest()`) registers the extension pack and
-exposes:
+The shared server overrides are owned by `@decaf-ts/for-http/server`. Importing
+that entrypoint (directly or through `@decaf-ts/for-express`) applies the static
+import-time contract and exposes:
 
 - `Adapter.transformerFor(adapter|alias)` / `Adapter.flavoursToTransform()` —
   the transformer registry lookups used by the auth interceptor and the
@@ -445,14 +441,16 @@ exposes:
 - `Context.prototype.toResponse(res)` — writes the `x-pending-task` header when
   a pending task is attached to the context.
 
-`@decaf-ts/for-nest` and `@decaf-ts/for-express` do not install duplicate
-assignments; `installForExpress()` also installs the Express decoration and
-builder extensions and registers the package version. The Express request
-context keeps its own `DecafRequestContext.toResponse` override.
+`@decaf-ts/for-nest` and `@decaf-ts/for-express` consume these single-owner
+statics without duplicate assignments. Importing `@decaf-ts/for-express` also
+applies the Express `@auth` decoration extension, registers the `Auth`
+`ModelBuilder` helper in `DecoratorCategories.MODEL_BUILDER`, and registers the
+package version with `Metadata.registerLibrary`. The Express request context
+keeps its own `DecafRequestContext.toResponse` override.
 
 ## FAQ / Known issues
 
-- **Import order**: import `@decaf-ts/for-express` (the package root) before defining classes decorated with core `@auth`. `package.json#sideEffects` lists the root entry files (`./lib/esm/index.js`, `./lib/cjs/index.cjs`) plus the `decoration` modules, so bundlers such as esbuild 0.28.2 retain the package root's re-export chain and eager registration while unused exports still tree-shake. Importing the package root eagerly and idempotently registers the `@auth` framework decorator extension (`PersistenceKeys.AUTH`) — the only import-time side effect listed in `package.json#sideEffects` — so hand-written controllers cannot fail open before `installForExpress()` runs. Library version registration, the remaining Express flavour extensions, and `ModelBuilder` helpers are installed by `installForExpress()` (called automatically by Express module entrypoints, decorators, and controllers), which also calls `installForHttp()`. `uninstallForExpress()` cannot unregister the `Decoration` registry entry created at import.
+- **Import order**: import `@decaf-ts/for-express` (the package root) before defining classes decorated with core `@auth`. `package.json#sideEffects` lists the root entry files (`./lib/esm/index.js`, `./lib/cjs/index.cjs`) plus the `decoration`, `overrides/index`, `overrides/ModelBuilderExtensions`, and `overrides/logging` modules, so bundlers such as esbuild 0.28.2 retain the package root's re-export chain and eager registration while unused exports still tree-shake. Importing the package root eagerly and idempotently registers the `@auth` framework decorator extension (`PersistenceKeys.AUTH`), the shared `@decaf-ts/for-http/server` `Adapter`/`Context` statics and HTTP log parameter registrations, and the `Auth` `ModelBuilder` helper in `DecoratorCategories.MODEL_BUILDER`; it also registers the package version with `Metadata.registerLibrary`. No separate setup step is required, and hand-written controllers cannot fail open.
 - **`DecafModule.forRoot` throws "autoControllers is enabled but no authHandler was provided"**: generated model routes fail closed. Pass an `authHandler` or explicitly set `allowAnonymous: true` to run them unauthenticated (each route logs an unauthenticated warning).
 - **`autoServices` has no effect**: it is accepted for parity with `@decaf-ts/for-nest`; Express generated controllers always resolve `ModelService` singletons, which `getModuleFor(...).forRoot` warms for every exposed model.
 - **`AuthorizationError` import**: it is a core error from `@decaf-ts/core`. `@decaf-ts/for-express` re-exports the auth handler/decorator surface, not the core error classes.

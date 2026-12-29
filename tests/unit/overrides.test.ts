@@ -1,28 +1,12 @@
-import { Metadata } from "@decaf-ts/decoration";
+import { DecoratorCategories, Metadata } from "@decaf-ts/decoration";
 import { Context } from "@decaf-ts/core";
 import { ModelBuilder } from "@decaf-ts/decorator-validation";
-import {
-  installForHttp,
-  uninstallForHttp,
-} from "@decaf-ts/for-http/server";
 
-import {
-  FOR_EXPRESS_EXTENSION,
-  installForExpress,
-  uninstallForExpress,
-} from "../../src/extensions";
+import "../../src/overrides";
 import { AUTH_META_KEY } from "../../src/auth/constants";
 
 describe("overrides", () => {
   describe("ModelBuilder extensions", () => {
-    beforeEach(() => {
-      installForExpress();
-    });
-
-    afterEach(() => {
-      uninstallForExpress();
-    });
-
     it("replays the accumulated class decorators on build", () => {
       const built = ModelBuilder.builder()
         .setName("Overridden")
@@ -40,38 +24,17 @@ describe("overrides", () => {
       expect((builder as any)._classDecorators).toHaveLength(1);
     });
 
-    it("installs the fallback decorateClass when the base builder lacks it", () => {
-      jest.isolateModules(() => {
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
-        const { ModelBuilder: FreshBuilder } = require("@decaf-ts/decorator-validation");
-        delete (FreshBuilder.prototype as any).decorateClass;
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
-        const { installForExpress: installFresh, uninstallForExpress: uninstallFresh } = require("../../src/extensions");
-        const installation = installFresh();
-        expect(installation.name).toBe(FOR_EXPRESS_EXTENSION);
-
-        const builder = new FreshBuilder();
-        expect(typeof builder.decorateClass).toBe("function");
-
-        const decorator = jest.fn();
-        expect(builder.decorateClass(decorator)).toBe(builder);
-        expect((builder as any)._classDecorators).toEqual([decorator]);
-
-        uninstallFresh();
-        expect((FreshBuilder.prototype as any).decorateClass).toBeUndefined();
-      });
+    it("registers Auth in the Metadata MODEL_BUILDER category instead of patching the prototype", () => {
+      const registered = Metadata.decorators(
+        DecoratorCategories.MODEL_BUILDER
+      ) as Record<string, unknown>;
+      expect(typeof registered.Auth).toBe("function");
+      expect(typeof (ModelBuilder.builder() as any).Auth).toBe("function");
+      expect((ModelBuilder.prototype as any).Auth).toBeUndefined();
     });
   });
 
-  describe("Context.toResponse explicit install", () => {
-    beforeEach(() => {
-      installForHttp();
-    });
-
-    afterEach(() => {
-      uninstallForHttp();
-    });
-
+  describe("Context.toResponse patch", () => {
     it("stamps the pending-task header when tasks are pending", () => {
       const toResponse = (Context as any).prototype.toResponse as (
         this: any,

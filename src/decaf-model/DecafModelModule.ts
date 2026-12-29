@@ -16,11 +16,7 @@
  */
 
 import { Router, type Request, type RequestHandler, type Response } from "express";
-import {
-  Adapter,
-  ModelService,
-  tableName as tableNameOf,
-} from "@decaf-ts/core";
+import { Adapter, ModelService } from "@decaf-ts/core";
 import { Logging, toKebabCase } from "@decaf-ts/logging";
 import { Metadata } from "@decaf-ts/decoration";
 import { Model, ModelConstructor } from "@decaf-ts/decorator-validation";
@@ -29,12 +25,10 @@ import {
   dedupeRouteGates,
   evaluateBootstrapRouteGates,
   routeGatesFor,
-  toResponse,
   type ModelControllerFactoryConfig,
 } from "@decaf-ts/for-http/server";
 
 import { DECAF_EXPOSE } from "../constants";
-import { installForExpress } from "../extensions";
 import {
   getRouteGateEvaluator,
   routeGateMiddleware,
@@ -226,7 +220,6 @@ export function getModuleFor(flavour: string) {
       flavour: string,
       options: Partial<DecafModelModuleOptionsInput> = {}
     ): DecafModelModuleResult {
-      installForExpress();
       const log = this.log.for(this.forRoot);
       log.info(`Generating routes for flavour...`);
 
@@ -237,7 +230,7 @@ export function getModuleFor(flavour: string) {
       const basePathByModel = new Map<ModelConstructor<any>, string>();
       const modelByBasePath = new Map<string, ModelConstructor<any>>();
       for (const model of trackedModels) {
-        const basePath = toKebabCase(tableNameOf(model));
+        const basePath = toKebabCase(Model.tableName(model));
         const collision = modelByBasePath.get(basePath);
         if (collision) {
           throw new InternalError(
@@ -355,7 +348,7 @@ export function getModuleFor(flavour: string) {
                 controller,
                 args
               );
-              toResponse(context, res);
+              context.toResponse(res);
               if (result === undefined || result === null) {
                 if (!res.headersSent) res.status(204).end();
               } else if (!res.headersSent) {

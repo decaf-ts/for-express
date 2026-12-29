@@ -13,11 +13,7 @@
  */
 
 import type { Request } from "express";
-import {
-  ModelService,
-  tableName as tableNameOf,
-  type Repo,
-} from "@decaf-ts/core";
+import { ModelService, type Repo } from "@decaf-ts/core";
 import { Model, ModelConstructor } from "@decaf-ts/decorator-validation";
 import { Logging, toKebabCase } from "@decaf-ts/logging";
 import { Metadata } from "@decaf-ts/decoration";
@@ -32,7 +28,6 @@ import {
 
 import { DECAF_CONTROLLER_CONFIG } from "../constants";
 import { DecafModelController } from "../controllers";
-import { installForExpress } from "../extensions";
 
 /**
  * A single Express route registration produced from a Decaf model.
@@ -365,8 +360,7 @@ export class FromModelController {
     globalDefaults?: Partial<ModelControllerFactoryConfig>
   ): ExpressRoute<T>[] {
     const log = FromModelController.log.for(FromModelController.create);
-    installForExpress();
-    const tableName = tableNameOf(ModelConstr);
+    const tableName = Model.tableName(ModelConstr);
     const routePath = toKebabCase(tableName);
     const persistence = FromModelController.getPersistence(ModelConstr);
 
@@ -442,7 +436,6 @@ export class FromModelController {
   static createControllerClass<T extends Model<any>>(
     ModelConstr: ModelConstructor<T>
   ): new (context: any) => DecafModelController<T> {
-    installForExpress();
     return class DynamicModelController extends DecafModelController<T> {
       override get class(): ModelConstructor<T> {
         return ModelConstr;
@@ -474,7 +467,6 @@ export class FromModelController {
     ControllerClass: new (context: any) => DecafModelController<any>,
     context: any
   ): (...args: any[]) => any {
-    installForExpress();
     const controller = new ControllerClass(context);
     return (route.implementation as any).bind(controller);
   }

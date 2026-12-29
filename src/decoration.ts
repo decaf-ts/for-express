@@ -1,33 +1,28 @@
 /**
- * @module for-express/decoration
- * @summary Express flavour decoration extensions, applied at import time.
- * @description Registers the Express-specific extensions onto the framework
- * decoration registry as a side effect of importing this module (see
- * `src/index.ts`). The Nest integration extends the decaf validation/column
- * decorators with Swagger `@ApiProperty` metadata; Express has no Swagger
- * reflection layer, so only the framework-agnostic `@auth` model decorator is
- * registered here.
+ * @description Express flavour decoration extensions, applied at import time
+ * @summary Registers the Express-specific decoration extensions onto the
+ * framework decoration registry as an import-time side effect of importing this
+ * module (see `src/index.ts`). The Nest integration extends the decaf
+ * validation/column decorators with Swagger `@ApiProperty` metadata; Express
+ * has no Swagger reflection layer, so only the framework-agnostic `@auth` model
+ * decorator is registered here. `package.json#sideEffects` declares this entry
+ * as an intentional import-time registration; no separate setup step is
+ * required.
+ * @memberOf module:for-express
  */
 import { Decoration, DecorationKeys } from "@decaf-ts/decoration";
 import { PersistenceKeys } from "@decaf-ts/core";
 
 import { Auth } from "./auth/decorators";
 
-let expressDecorationsRegistered = false;
-
 /**
- * @description Registers the Express flavour decoration extensions
- * @summary Extends the {@link PersistenceKeys.AUTH | @auth} decoration registry with the Express {@link Auth} model decorator so models decorated with `@auth` carry role/namespace requirements into the generated Express controllers. Idempotent: repeated calls are no-ops. Invoked at import time as a side effect.
- * @function registerExpressDecorations
- * @memberOf module:for-express
+ * Extends the {@link PersistenceKeys.AUTH | @auth} decoration registry with the
+ * Express {@link Auth} model decorator so models decorated with `@auth` carry
+ * role/namespace requirements into the generated Express controllers. Runs at
+ * import time as a side effect.
+ * @category Decoration
  */
-export function registerExpressDecorations(): void {
-  if (expressDecorationsRegistered) return;
-  expressDecorationsRegistered = true;
-  Decoration.for(PersistenceKeys.AUTH).extend({ decorator: Auth }).apply();
-}
-
-registerExpressDecorations();
+Decoration.for(PersistenceKeys.AUTH).extend({ decorator: Auth }).apply();
 
 /**
  * Re-exports the decoration keys from `@decaf-ts/decoration` so consumers can

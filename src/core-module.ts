@@ -9,8 +9,6 @@
  * middleware pipeline (context creation, auth and handlers) and shutting
  * adapters and services down. Consumed by {@link DecafModule.forRoot}.
  */
-
-import { installForExpress } from "./extensions";
 import type { Request, RequestHandler, Response } from "express";
 import {
   Adapter,
@@ -23,7 +21,6 @@ import { Logger, Logging } from "@decaf-ts/logging";
 import {
   RequestToContextTransformer,
   requestToContextTransformer,
-  transformerFor,
 } from "@decaf-ts/for-http/server";
 
 import type { DecafModuleOptions } from "./types";
@@ -119,7 +116,6 @@ export class DecafCoreModule {
   static async bootPersistence(
     options: DecafModuleOptions
   ): Promise<Adapter<any, any, any, any>[]> {
-    installForExpress();
     const log = this.log.for(this.bootPersistence);
 
     if (!this._persistence) {
@@ -139,7 +135,7 @@ export class DecafCoreModule {
           !transformer ||
           !(transformer as RequestToContextTransformer<any>).from
         ) {
-          const contr = transformerFor(clients[i].flavour);
+          const contr = Adapter.transformerFor(clients[i].flavour);
           if (!contr)
             throw new InternalError(
               `No transformer found for flavour ${clients[i].flavour}. you should either @requestToContextTransformer or provide a transformer in the config`

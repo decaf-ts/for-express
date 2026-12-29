@@ -13,11 +13,8 @@
  */
 import { Constructor } from "@decaf-ts/decoration";
 import { Logging } from "@decaf-ts/logging";
-import {
-  flavoursToTransform,
-  transformerFor,
-  RequestToContextTransformer,
-} from "@decaf-ts/for-http/server";
+import { Adapter } from "@decaf-ts/core";
+import { RequestToContextTransformer } from "@decaf-ts/for-http/server";
 
 import type { AuthHandler } from "../types";
 import { DecafRequestContext } from "../request/DecafRequestContext";
@@ -138,11 +135,11 @@ export class AuthInterceptor {
   protected async applyTransformers(
     context: DecafRequestContext
   ): Promise<void> {
-    const flavours = flavoursToTransform();
+    const flavours = Adapter.flavoursToTransform();
     if (!flavours) return;
 
     for (const flavour of flavours) {
-      const transformer = transformerFor(
+      const transformer = Adapter.transformerFor(
         flavour
       ) as RequestToContextTransformer<any>;
       if (!transformer) continue;
