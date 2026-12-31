@@ -372,6 +372,41 @@ ExpressBootstraper
   .start(3000, "0.0.0.0");
 ```
 
+## Feature flags (`@decaf-ts/integrations/feature-flags/express`)
+
+The Express route-gate helper lives in `@decaf-ts/integrations` (no Angular
+dependencies). Its optional `@decaf-ts/for-express` peer is loaded lazily, or
+supply the module explicitly through `routeGates`.
+
+```ts
+import {
+  getFeatureFlagExpressStatus,
+  installFeatureFlagExpressRouteGateEvaluator,
+} from "@decaf-ts/integrations/feature-flags/express";
+
+// after @decaf-ts/for-express and app/module initialization, before serving
+await installFeatureFlagExpressRouteGateEvaluator();
+```
+
+- Installs a **default route-gate evaluator** backed by
+  `FeatureFlagRuntime.client()`; no manual `setRouteGateEvaluator` is needed.
+  Options: `client` (client or factory), `force`, and `routeGates` (an injected
+  `@decaf-ts/for-express`-style module). Installation is async because the
+  optional peer resolves lazily, is idempotent per module, returns the
+  evaluator, and preserves an externally installed evaluator unless
+  `force: true`.
+- `@featureFlag`/`@featureRoute` request gates evaluate per request (`keys`,
+  `match` `"any"` default or `"all"`, 404 by default, 403 via `hideAs`).
+  Missing, uninitialized, or disabled keys, an unavailable runtime, or a
+  throwing evaluator deny (fail closed). Plain-object evaluation contexts are
+  forwarded; raw HTTP requests are not used as evaluation context.
+- `getFeatureFlagExpressStatus()` returns
+  `{ ready, provider, routeGate: { framework: "express", installed, source, evaluator }, checkedAt }`
+  for readiness/metrics (`getFeatureFlagReadiness`).
+- Auth and namespaces stay independent: stack `@auth`/`@uiguard`,
+  `@namespace(...)`, and `@featureFlag(...)` in either order. `@featureAuth` is
+  a deprecated metadata-only legacy alias (not auth, no combiner).
+
 ## Error handling
 
 `DecafErrorFilter` is the Express equivalent of the Nest `DecafExceptionFilter`
